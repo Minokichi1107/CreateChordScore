@@ -400,7 +400,7 @@ lifecycle記録は、実運用のバグ調査で情報不足が判明した場�
 | 139 | Analysis JSONファイル名の人間可読化（GitHub #118）。resolve_analysis_file()による実ファイル解決、rename、dryRun対応migration、既存Library 231件の移行を完了 | server.py / analysisLoader.js / app.js / tools/migrate-analysis-filenames.js |
 | 147 | Issue #167右クリック時の拍内位置マーカーを実装。PR #169でマージ、Issue #167は完了 | chartmode.js / chart.css |
 | 148 | Issue #116の既存コード編集モーダルを簡素化し、タイトルバーのドラッグ移動を追加。PR #176でマージ | chartChordEditModal.js / chordModalDrag.js / chordBuilderKeyboard.js / app.js / chordEntry.js / css/modal.css |
-| 150 | Section設定UX改善。二段階の再設定フロー、全Section確認、境界移動・分割、Draft Undo/Redo、テスト再生を実装。分割後は前半Sectionを選択する。作業ブランチ上でユーザー受け入れ確認済み | sectionReconfiguration.js / sectionReconfigurationModal.js / sectionOverview.js / sectionOverviewModal.js / app.js |
+| 150 | Section設定UX改善。二段階の再設定フロー、全Section確認、境界移動・分割、Draft Undo/Redo、テスト再生を実装。分割後は前半Sectionを選択する。PR #193でmainへ統合し、拍数表示調整PR #195・再設定開始フロー修正PR #197もマージ済み | sectionReconfiguration.js / sectionReconfigurationModal.js / sectionOverview.js / sectionOverviewModal.js / app.js |
 
 ### Provenance / Data Provenance
 
