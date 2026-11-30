@@ -63,7 +63,12 @@ assert.match(appSource, /calculateSectionCoverage\(currentSections, buffer\)/, '
 const reconfigSource = readFileSync(new URL('../js/sectionReconfiguration.js', import.meta.url), 'utf8');
 assert.match(reconfigSource, /既存Sectionを活かす/, 'existing Section preservation is offered');
 assert.match(reconfigSource, /最初から設定し直す/, 'starting from scratch is offered');
-assert.ok(appSource.includes("seedSections = choice === 'keep-existing'\n      ? currentSections\n      : generateCandidateSections();"), 'starting fresh with existing Sections uses the shared candidate generator');
+assert.ok(appSource.includes("const keepExisting = choice === 'keep-existing';\n    seedSections = keepExisting\n      ? currentSections\n      : generateCandidateSections();"), 'starting fresh with existing Sections uses the shared candidate generator');
+// Issue #196: initial Stage follows the chosen method, not currentSections.length.
+assert.ok(appSource.includes('let initialStage = 1;'), 'first setup defaults to Stage1');
+assert.ok(appSource.includes('initialStage = keepExisting ? 2 : 1;'), 'keep-existing -> Stage2, start-fresh -> Stage1');
+assert.ok(appSource.includes('switchSectionReconfigStage(initialStage, { initial: true, sectionId: initialSectionId });'), 'initial Stage comes from the chosen method');
+assert.ok(!appSource.includes('currentSections.length ? 2 : 1'), 'old existing-count based Stage decision is removed');
 assert.ok(appSource.includes("} else {\n    seedSections = generateCandidateSections();"), 'new setup uses the same candidate generator');
 assert.ok(appSource.includes('buildExistingSectionPrompt(coverage, recommendation)'), 'existing-Section prompt is built by the shared pure helper');
 assert.ok(appSource.includes('_sectionReconfigConfirmChoice(prompt.message, prompt.choices)'), 'both reconfiguration choices are mapped to the two-choice prompt');
