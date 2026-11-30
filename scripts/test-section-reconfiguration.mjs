@@ -12,6 +12,7 @@ import {
   buildDraftSectionsFromCurrent,
   calculateSectionCoverage,
   recommendSectionReconfiguration,
+  buildExistingSectionPrompt,
   createReconfigurationDraft,
   updateDraftSection,
   undoDraft,
@@ -59,10 +60,20 @@ assert.doesNotMatch(stage1ModalSource, /returnToOverviewOnSplit/, 'Stage1 no lon
 const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 assert.match(appSource, /SECTION_TYPES\.find\(entry => entry\.value === type\)/, 'legacy auto-name inference remains available to the separate rename dialog');
 assert.match(appSource, /calculateSectionCoverage\(currentSections, buffer\)/, 'existing Section coverage is computed before choosing a reconfiguration path');
-assert.match(appSource, /既存Sectionを活かす/, 'existing Section preservation is offered');
-assert.match(appSource, /最初から設定し直す/, 'starting from scratch is offered');
-assert.ok(appSource.includes("seedSections = choice === 'keep-existing'\n      ? currentSections\n      : generateCandidateSections();"), 'starting fresh with existing Sections uses the shared candidate generator');
-assert.ok(appSource.includes("} else {\n    seedSections = generateCandidateSections();"), 'new setup uses the same candidate generator');assert.ok(appSource.includes('OK = ${firstLabel}\\nキャンセル = ${secondLabel}'), 'both reconfiguration choices are mapped to the two-choice prompt');
+const reconfigSource = readFileSync(new URL('../js/sectionReconfiguration.js', import.meta.url), 'utf8');
+assert.match(reconfigSource, /既存Sectionを活かす/, 'existing Section preservation is offered');
+assert.match(reconfigSource, /最初から設定し直す/, 'starting from scratch is offered');
+assert.ok(appSource.includes("const keepExisting = choice === 'keep-existing';\n    seedSections = keepExisting\n      ? currentSections\n      : generateCandidateSections();"), 'starting fresh with existing Sections uses the shared candidate generator');
+// Issue #196: initial Stage follows the chosen method, not currentSections.length.
+assert.ok(appSource.includes('let initialStage = 1;'), 'first setup defaults to Stage1');
+assert.ok(appSource.includes('initialStage = keepExisting ? 2 : 1;'), 'keep-existing -> Stage2, start-fresh -> Stage1');
+assert.ok(appSource.includes('switchSectionReconfigStage(initialStage, { initial: true, sectionId: initialSectionId });'), 'initial Stage comes from the chosen method');
+assert.ok(!appSource.includes('currentSections.length ? 2 : 1'), 'old existing-count based Stage decision is removed');
+assert.ok(appSource.includes("} else {\n    seedSections = generateCandidateSections();"), 'new setup uses the same candidate generator');
+assert.ok(appSource.includes('buildExistingSectionPrompt(coverage, recommendation)'), 'existing-Section prompt is built by the shared pure helper');
+assert.ok(appSource.includes('_sectionReconfigConfirmChoice(prompt.message, prompt.choices)'), 'both reconfiguration choices are mapped to the two-choice prompt');
+assert.ok(!/keepFirst|firstChoice|secondChoice/.test(appSource), 'coverage must not reorder or swap the OK/Cancel meaning');
+assert.ok(appSource.includes("ok ? (choices?.[0]?.value ?? 'discard') : (choices?.[1]?.value ?? 'stay')"), 'OK maps to choices[0], Cancel maps to choices[1]');
 const reconfigStart = appSource.indexOf('async function startSectionReconfiguration()');
 assert.notEqual(reconfigStart, -1, 'Section reconfiguration entry point exists');
 const reconfigPromptStart = appSource.indexOf('const ok = window.confirm(', reconfigStart);
@@ -157,6 +168,32 @@ const st = (b, sections = []) => ({
   assert.equal(below.ratio, 0.6);
   assert.equal(recommendSectionReconfiguration(below), 'start-fresh');
   assert.equal(recommendSectionReconfiguration({ ratio: null }), null);
+
+  // F-1: OK/Cancel meaning is fixed regardless of coverage; only "（推奨）" moves.
+  const NOTE = '採用して保存するまで、保存済みのSectionは変わりません';
+  const fixedChoices = [{ value: 'keep-existing' }, { value: 'start-fresh' }];
+  const KEEP = '既存Sectionを活かす';
+  const FRESH = '最初から設定し直す';
+  const unavailable = calculateSectionCoverage([S('all', 0, 2)], (() => { const m = buf(3); m[2].end = null; return m; })());
+
+  const promptHigh = buildExistingSectionPrompt(coverage);        // ratio 0.8 (>= threshold)
+  const promptLow = buildExistingSectionPrompt(below);            // ratio 0.6 (< threshold)
+  const promptNone = buildExistingSectionPrompt(unavailable);     // ratio null
+  for (const [name, prompt] of [['high', promptHigh], ['low', promptLow], ['unavailable', promptNone]]) {
+    assert.deepEqual(prompt.choices, fixedChoices, `${name}: OK=keep-existing, Cancel=start-fresh`);
+    assert.ok(prompt.message.includes(NOTE), `${name}: unsaved-Sections note is shown`);
+    assert.ok(prompt.message.indexOf(`OK = ${KEEP}`) >= 0, `${name}: OK line is always keep-existing`);
+    assert.ok(prompt.message.indexOf(`キャンセル = ${FRESH}`) >= 0, `${name}: Cancel line is always start-fresh`);
+    assert.ok(prompt.message.indexOf('OK = ') < prompt.message.indexOf('キャンセル = '), `${name}: line order is fixed`);
+  }
+  assert.ok(promptHigh.message.includes(`OK = ${KEEP}（推奨）\nキャンセル = ${FRESH}\n`), 'high coverage: recommendation is on the OK line');
+  assert.ok(promptLow.message.includes(`OK = ${KEEP}\nキャンセル = ${FRESH}（推奨）\n`), 'low coverage: recommendation is on the Cancel line');
+  assert.equal((promptNone.message.match(/（推奨）/g) ?? []).length, 0, 'unavailable coverage: no recommendation mark');
+  assert.ok(promptNone.message.includes('算出できません'), 'unavailable coverage is stated');
+  assert.equal((promptHigh.message.match(/（推奨）/g) ?? []).length, 1);
+  assert.equal((promptLow.message.match(/（推奨）/g) ?? []).length, 1);
+  assert.ok(promptHigh.message.includes('約80.0%'), 'coverage percentage is still shown');
+  assert.deepEqual(buildExistingSectionPrompt(null).choices, fixedChoices, 'null coverage is safe');
 
   const missingTiming = buf(3);
   missingTiming[2].end = null;

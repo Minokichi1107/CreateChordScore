@@ -242,6 +242,7 @@ import {
   isDraftDirty,
   calculateSectionCoverage,
   recommendSectionReconfiguration,
+  buildExistingSectionPrompt,
 } from './sectionReconfiguration.js';
 import { openSectionReconfigurationModal } from './sectionReconfigurationModal.js';
 import { openSectionOverviewModal } from './sectionOverviewModal.js';
@@ -3620,33 +3621,21 @@ async function startSectionReconfiguration() {
   // The 80% recommendation is time-weighted, matching Section Overview's
   // chord-ID -> playback-time projection. Both choices remain available.
   let seedSections = [];
+  // Initial Stage follows the chosen method: first setup / start-fresh -> Stage1,
+  // keep-existing -> Stage2 (Phase150 Issue #196).
+  let initialStage = 1;
   if (currentSections.length) {
     const coverage = calculateSectionCoverage(currentSections, buffer);
     const recommendation = recommendSectionReconfiguration(coverage);
-    const keepFirst = recommendation !== 'start-fresh';
-    const firstChoice = keepFirst ? 'keep-existing' : 'start-fresh';
-    const secondChoice = keepFirst ? 'start-fresh' : 'keep-existing';
-    const recommendationText = recommendation === 'keep-existing'
-      ? '推奨：既存Sectionを活かす'
-      : recommendation === 'start-fresh'
-        ? '推奨：最初から設定し直す'
-        : 'カバー率を算出できないため、推奨はありません';
-    const coverageText = Number.isFinite(coverage.percent)
-      ? `既存Sectionのカバー率：約${coverage.percent.toFixed(1)}%（${coverage.coveredSeconds.toFixed(2)}秒 / ${coverage.totalSeconds.toFixed(2)}秒）`
-      : '既存Sectionのカバー率：算出できません（コードの時間情報が不足しています）';
-    const firstLabel = firstChoice === 'keep-existing'
-      ? '既存Sectionを活かす'
-      : '最初から設定し直す';
-    const secondLabel = secondChoice === 'keep-existing'
-      ? '既存Sectionを活かす'
-      : '最初から設定し直す';
-    const choice = await _sectionReconfigConfirmChoice(
-      `既存のSection設定があります。再設定方法を選んでください。\n\n${coverageText}\n${recommendationText}\n\nOK = ${firstLabel}\nキャンセル = ${secondLabel}`,
-      [{ value: firstChoice }, { value: secondChoice }],
-    );
-    seedSections = choice === 'keep-existing'
+    // OK = keep-existing / Cancel = start-fresh, fixed regardless of coverage.
+    // The recommendation only adds "（推奨）" to the matching line (see buildExistingSectionPrompt).
+    const prompt = buildExistingSectionPrompt(coverage, recommendation);
+    const choice = await _sectionReconfigConfirmChoice(prompt.message, prompt.choices);
+    const keepExisting = choice === 'keep-existing';
+    seedSections = keepExisting
       ? currentSections
       : generateCandidateSections();
+    initialStage = keepExisting ? 2 : 1;
   } else {
     seedSections = generateCandidateSections();
   }
@@ -3690,8 +3679,8 @@ async function startSectionReconfiguration() {
     token: previousToken,
   };
   _sectionReconfigRuntime.splitContext = null;
-  // First setup begins in Stage1; an existing saved Section structure begins in Stage2.
-  switchSectionReconfigStage(currentSections.length ? 2 : 1, { initial: true, sectionId: initialSectionId });
+  // First setup and start-fresh begin in Stage1; keep-existing begins in Stage2.
+  switchSectionReconfigStage(initialStage, { initial: true, sectionId: initialSectionId });
 }
 
 /**
