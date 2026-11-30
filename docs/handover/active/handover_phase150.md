@@ -3,8 +3,8 @@
 作成日：2026-11-27  
 最終更新：2026-11-28  
 対象期間：2026-11-11〜2026-11-28  
-状態：**Stage1への統合はPR #189で完了。Issue #191はPR #192で取り込み済み。現在はPR #193でStage1→mainの統合レビュー中（Draft）。**  
-作業ブランチ：`phase150-section-integration`  
+状態：**Phase150の初回実装・main統合完了（PR #193 / #195 / #197）。追加要件はIssue #196で継続管理。**  
+作業ブランチ：`phase150-section-integration`（main統合済み。現在のリモートブランチ一覧には存在しない）  
 Issue #191取り込みの機能コミット：`07ff57b3c472da65cd9bb250ac4c8fe4897c2437`（その後の文書同期コミットを含む最新HeadはPR #189のGitHub表示を参照）  
 初回実機確認対象コードcommit：`5ae7ad1e89274d9688df234c10288b6b1b54d1df`
 
@@ -109,47 +109,37 @@ Section設定の自動生成精度をさらに追い込むことよりも、ユ�
 - `js/sectionReconfigurationModal.js` — Stage 1の編集画面
 - `js/sectionOverview.js` / `js/sectionOverviewModal.js` — 全Section確認画面
 - `js/sectionSetValidation.js` — Section集合の検証
-- `js/sectionAutoGeneration.js` / `js/sectionAutoGenerationModal.js` / `js/sectionBoundaryDetection.js` — 候補生成・境界検出の関連処理
+- `js/sectionAutoGeneration.js` / `js/sectionAutoGenerationModal.js` / `js/sectionBoundaryDetection.js` — 候補生成・境界検出
 - `js/app.js` — 既存画面との接続
 - `css/analysis-editor.css` / `css/stage2-overview.css` — 画面スタイル
 - `scripts/test-section-reconfiguration.mjs` および関連テスト
 
-### GitHub / CI
+### main統合状況（2026-11-30）
 
-- Phase150内の統合ブランチ：`phase150-section-integration`（PR #189でStage1へ統合済み）。現在のStage1→mainレビュー用ブランチ：`integration/stage1-to-main-review`。
-- Issue #191取り込みの機能コミット：`07ff57b3c472da65cd9bb250ac4c8fe4897c2437`。その後の文書同期コミットを含む最新HeadはPR #189のGitHub表示を参照。
-- PR #188は未マージでクローズ済み。旧Stage2ブランチからStage1へ取り込む旧PRであり、後継の統合PR #189へ役割を引き継いだ。
-- PR #189：Merged。Baseは `fix/phase150-stage1-browser-review`、Headは `phase150-section-integration`。Stage1への統合は完了。
-- 最新Head `07ff57b` に対するGitHub Actions（自動テスト）は2件とも成功：
-  - `JavaScript syntax check` — run `46106562910`（#336）
-  - `Section generation foundation tests` — run `46106562888`（#23）
-- 2026-11-27のローカル検証（ユーザー実行）：主要JavaScript構文チェック、Section候補生成テスト、Section再設定テスト、Section一覧・投影テストが成功。
-- PR #188の旧CI失敗（run `45952179305`、既存assertionの `k4` / `k3` 不一致）は旧ブランチ上の結果であり、現在のPR #189のCI状態と混同しない。
-- 2026-11-27のブラウザ受け入れ確認：①〜⑤すべてOK。Stage1単一Section編集とStage2からの編集遷移では、対象Sectionの開始位置がコード一覧の1行目に表示されることも確認。
-- 2026-11-28にブラウザ受け入れ確認③を追加実施し、候補確認→手動修正→Stage2採用→保存→再読み込み後の保持までOK。③を含め、PR #189本文に記載していたブラウザ確認はすべて完了。
-- 子PR #192は `phase150-section-integration` にSquash merge済み（`07ff57b3c472da65cd9bb250ac4c8fe4897c2437`）。Issue #191はcompletedとしてClose済み。#192のブラウザ受け入れ7項目・CIはすべてPASS。
-- 2026-11-28のPR #193統合レビューで、Stage2 HTMLエスケープ不備を発見して修正し、回帰テストを追加。`server.py` のHEAD要求にもHost/Originガードを適用し、Stage2の結合／分割完了メッセージ表記を修正。音声エンジンはmain版を維持し、Section設定モーダル中のSpaceキー保護と、試聴再生失敗時の再生監視クリーンアップを追加。最新コードHeadのCIは2系統とも成功。
-- Stage1の「前のSectionと結合」はIssue #191で追加を承認され、PR #192のブラウザ受け入れ7項目でもPASS済み。古いアーキテクチャ設計案の「Stage1に結合を置かない」という記述は、後続決定で superseded と明記した。
-- PR #189はStage1への統合用であり、`main` への統合PRではなかった。Stage1→mainの統合は後続PR #193で扱う。
-- `main` と統合ブランチは分岐しており、`main` 側にのみ存在するコミットは9件。main側のみの変更は6ファイル（文書5ファイルと、別実装の `js/sectionReconfigurationModal.js`）。そのStage1実装には分割後に後半Sectionへ選択を移す挙動が含まれる一方、統合ブランチはユーザー確認済みの「前半Sectionを選択したままにする」挙動を採用している。保存・復旧計画の凍結に関する文書も統合ブランチ側に新しい記録がある。`main` を一括で取り込まず、Stage1→mainの統合方法は別途判断する。
+- PR #189でStage1へ統合し、PR #192でIssue #191の継続編集・前Section結合を取り込み済み。
+- PR #193でPhase150のStage1実装をmainへ統合済み。
+- PR #195でSection拍数表示を小数第1位切り捨て・整数時小数省略へ変更済み。
+- PR #197で「最初から設定」時にStage1へ直接入る修正をmainへ統合済み。
+- PR #193 / #195 / #197はいずれもMerged。Phase150の初回実装をmainへ統合する作業は完了。
+- PR #193の統合前には、ユーザー実機で新規設定・既存Sectionの再設定・境界修正・分割／結合・Undo/Redo・保存／再読込を確認済み。PR #193および後続PRの自動テストも成功している。PR #197では既知のベースライン失敗 `test-section-reconfig-project-switch.mjs` が報告されているが、今回の変更による新規失敗ではないとPR本文に記録されている。
+- mainの統合コミットは `de137eb3db87c3cde98ada50ad2f46e6d7be0a2e`。
+- Phase150の統合ブランチは現在のリモートブランチ一覧には存在しない。
 
 ## 7. Remaining Issues（残課題）
 
-1. **PR #193 — Stage1からmainへの統合レビュー**
-   - PR #193はDraft / Open。Baseは `main`、Headは `integration/stage1-to-main-review`。最新コード／テストHeadは `c1592a30a52a3283b34c95c3c8863508f2c2a993`（以後のコミットは文書同期のみ）。
-   - main側だけに存在した9コミット・6ファイルを確認し、旧モーダル実装ではなくStage1側の実装を採用。Stage1からの追加差分はローカル専用サーバーのセキュリティテスト追加と、旧handoverのarchive移動。
-   - 2026-11-28の統合レビュー修正：Stage2のHTMLエスケープ不備を修正し回帰テスト追加。`server.py` のHEAD要求にHost/Originガードを適用。Stage2の結合／分割完了メッセージ表記を修正。Stage1の前Section結合はIssue #191 / PR #192で承認・ブラウザ確認済みのため維持。
-   - 最新コードHead `c1592a3` のCI 2系統は成功：JavaScript 35ファイルの構文・Section再設定／Overview・Phase146〜148回帰テスト、Section-save 17件、W2 transaction 46件、local-only server security 7件、Section boundary candidate tests、11 songs / 117 Sectionsの参照照合。
-   - ブラウザ受け入れ済み：未設定曲の新規設定・境界編集・分割／結合・Undo/Redo・保存／再読込、既存Sectionを引き継ぐ経路、自動生成から始める経路、Draftキャンセル後の保存済みSection維持。新しいHTMLエスケープ・HEADガード・文言修正・Spaceキー保護・試聴失敗時の監視解除についてはブラウザ再確認未実施。
-   - 未保存コード編集時の確認ダイアログは表示と編集内容の保持を確認。各ボタンを直接選択する実機確認は未実施。
-   - Stage2の拍数表示はIssue #194 / PR #195で表示規則を変更中。ユーザー決定は小数第1位で切り捨て、整数時は小数部を省略し、「約」を除去。PR #195はDraft / OpenでPR #193をbaseとする子PR、Issue #194はPR #195のマージまでOpenを維持。
-   - PR #193はDraftのまま。`main` へのマージは未実施。
-3. **テスト再生の実使用確認**
-   - 受け入れ確認で試したケースは限定的。異なる長さ・構成のSectionで境界選択と干渉しないか、実使用時に観察する。
-4. **複数曲での実使用評価**
-   - 6分という結果は1曲のみ。曲の長さ・Section数・構成の複雑さによる差を観察する。
-   - 編集時間だけでなく、迷い・誤操作・手戻り・設定ミスも記録する。
-   - これは初回実装の統合後に行う評価期間であり、Phase150のコード統合を不必要に先送りする理由にはしない。
+1. **Issue #196 — Section設定UXの追加改善**
+   - Stage2でSection名・種類を直接編集する機能
+   - Chart ModeヘッダーからSectionを全リセットする機能
+   - 試聴再生ボタンの幅固定
+   - PR #197では「最初から設定」時にStage1へ入る要件を先行対応済み。上記の残り要件はIssue #196で継続管理する。
+
+2. **テスト再生の実使用確認**
+   - 受け入れ確認で試したケースは限定的。異なる長さ・構成のSectionで、境界選択と干渉しないかを実使用時に観察する。
+
+3. **複数曲での実使用評価**
+   - 従来の目安は約10分／曲、Phase150後の実測は6分／曲（1曲のみ）。
+   - 平均値や安定した改善率とはみなさず、複数曲で設定時間・迷い・誤操作・手戻り・設定ミスを記録する。
+   - 小さな改善はサンプルを集めてからまとめて判断し、重大な不具合のみ随時修正する。
 
 ## 8. Next Phase（次の進め方）
 
