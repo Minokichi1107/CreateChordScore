@@ -1,6 +1,6 @@
 # 現在の課題・バックログ
 
-> 最終更新: 2026-11-27（Phase150のSection UX進捗・次の評価方針を反映）。
+> 最終更新: 2026-11-30（Phase150のmain統合・Issue #196の継続課題を確認）。
 > 既存の未解決事項と新たに確認した残課題を、GitHub Issueの状態に合わせて整理し、
 > 解決済みの実装事項はCurrent Issuesへ残さず、対応するhandover / phase-statusへ寄せる。
 > 本ファイルは現在認識している未解決課題（Current Issues・Technical Debt・UI改善）を管理する。

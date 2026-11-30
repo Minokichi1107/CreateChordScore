@@ -4,8 +4,8 @@
 最終更新：2026-11-30  
 対象期間：2026-11-11〜2026-11-28  
 状態：**Phase150の初回実装・main統合完了（PR #193 / #195 / #197）。追加要件はIssue #196で継続管理。**  
-作業ブランチ：`phase150-section-integration`（main統合済み。現在のリモートブランチ一覧には存在しない）  
-Issue #191取り込みの機能コミット：`07ff57b3c472da65cd9bb250ac4c8fe4897c2437`（その後の文書同期コミットを含む最新HeadはPR #189のGitHub表示を参照）  
+作業ブランチ：`phase150-section-integration`（PR #193のmain統合後、2026-11-30のブランチ整理でリモート追跡参照をprune済み。ローカルブランチ一覧にも存在しない）  
+Issue #191取り込みの機能コミット：`07ff57b3c472da65cd9bb250ac4c8fe4897c2437`  
 初回実機確認対象コードcommit：`5ae7ad1e89274d9688df234c10288b6b1b54d1df`
 
 ## 1. 次の作業で最初に読むもの
@@ -50,7 +50,7 @@ Section設定の自動生成精度をさらに追い込むことよりも、ユ�
 - Draftの採用時にのみ、編集内容を既存のSection設定へ反映する。
 - キャンセル時はDraftの変更を破棄し、保存済みSectionを維持する。
 - 既存Sectionがある曲でも、確認を経て再設定を開始できる。
-- コード編集に未保存変更がある場合は「保存して続ける」「キャンセル」の二択を表示する。未保存のコード編集を破棄して続ける選択肢は設けない。
+- コード編集に未保存変更がある場合は「保存して続ける」「コード編集だけ破棄して続ける」「キャンセル」の3択を表示する。破棄の対象は未保存のコード編集のみで、保存済みのコード譜・Section設定には影響させない。
 - モーダルを閉じた際は、モーダルを開く前の音声再生位置へ戻す。
 
 ## 4. Design Decisions（設計判断）
@@ -122,8 +122,9 @@ Section設定の自動生成精度をさらに追い込むことよりも、ユ�
 - PR #197で「最初から設定」時にStage1へ直接入る修正をmainへ統合済み。
 - PR #193 / #195 / #197はいずれもMerged。Phase150の初回実装をmainへ統合する作業は完了。
 - PR #193の統合前には、ユーザー実機で新規設定・既存Sectionの再設定・境界修正・分割／結合・Undo/Redo・保存／再読込を確認済み。PR #193および後続PRの自動テストも成功している。PR #197では既知のベースライン失敗 `test-section-reconfig-project-switch.mjs` が報告されているが、今回の変更による新規失敗ではないとPR本文に記録されている。
-- mainの統合コミットは `de137eb3db87c3cde98ada50ad2f46e6d7be0a2e`。
-- Phase150の統合ブランチは現在のリモートブランチ一覧には存在しない。
+- Phase150のコード・UX統合後のmain基準コミットは `de137eb3db87c3cde98ada50ad2f46e6d7be0a2e`（PR #197まで反映した状態）。
+- その後、PR #198でhandover運用ルール・Phase150 closeout文書を更新し、マージコミット `802c36a37ab7ef10309ab75767f314825a737ff7` がmainの先端となった。
+- 2026-11-30にローカルで `git fetch --prune` とブランチ整理を実施。統合済みのローカル作業ブランチ5本を `git branch -d` で削除し、Phase150関連の削除済みリモート追跡参照もpruneした。`main` は `origin/main` と同期し、作業ツリーはclean。
 
 ## 7. Remaining Issues（残課題）
 
@@ -166,28 +167,29 @@ Section設定の自動生成精度をさらに追い込むことよりも、ユ�
 
 Phase150はSection設定UXとDraft操作を追加・整理した。Section Model、永続化形式、既存のNamed Invariantを変更していないため、`docs/architecture/architecture.md` と `docs/section-model.md` の設計正本は今回更新しない。
 
-## Deferred Documentation（棚卸し時に反映する内容）
+## Documentation Checkpoint反映記録（2026-11-30）
+
+Phase150のDeferred Documentationは、このCheckpointで正式文書へ反映済み。
 
 ### current-issues.md
-
-#### ADD
-- No changes.
-
-#### MODIFY
-- 見出し：Section UX Epic
-  変更内容：Phase150でSection設定の二段階再構成UXを初回実装した状態へ更新する。Phase141〜143のSection表示、Phase150の全Section確認・個別境界移動・分割・Undo/Redo・テスト再生を反映する。P3は小節数・拍数の表示を実装済みだが長さ不一致の自動検知は未実装、P4は初回の再構成UIを実装済みだが直接ドラッグ等の拡張は未実装と明記する。自動生成の精度改善より手動設定UXと実使用評価を優先する方針を追記する。
-- 見出し：Section Pattern Matching / Automatic Section Generation
-  変更内容：低精度の候補生成は補助として残すが、アルゴリズム精度改善の継続を当面の優先事項としない。実使用サンプルから改善価値が確認された場合のみ再開する。
-
-#### CLOSE
-- No changes.
+- Section UX EpicにPhase150の二段階再構成UX、境界移動・分割、全Section確認、実使用評価の方針を反映済み。
+- Section Pattern Matching / Automatic Section Generationは、候補生成を補助として維持し、アルゴリズム精度改善は実使用サンプルから価値が確認された場合に再検討する方針を反映済み。
+- Section長の表示は実装済み、同種Section間の長さ不一致の自動検知は未実装として区別済み。
+- Issue #196の追加改善要件は、Phase150本体の統合完了とは分けて継続管理する。
 
 ### phase-status.md
+- Phase150を完了済みとして記載し、PR #193 / #195 / #197のmain統合を反映済み。
+- Current WorkをPhase150統合後の複数曲での実使用評価へ更新済み。
+- Section Subsystem ProgressとMajor MilestonesへPhase150の状態を反映済み。
 
-- Current Status（完了済みリスト）に追加：Phase150 — Section設定UX改善。二段階のSection再設定、全Section確認、境界移動・分割、Draft Undo/Redo、テスト再生を実装。分割後は前半Sectionを選択する挙動をユーザー確認済み。作業ブランチ上で受け入れ確認済み、main統合前。
-- Major Milestones（Analysis Editor）に追加：Phase150 — Section設定UX改善。
-- Current Workを2026-11-27時点へ更新：Phase150の実装・受け入れ確認完了。次は複数曲での実使用評価とサンプル収集。
-- Section Subsystem Progressを更新：Phase150のSection再構成UXを反映し、次の改善は実使用サンプル収集後に選定する。
+### architecture.md / section-model.md
+- Section Model、保存形式、既存Named Invariantに変更がないため、更新対象外と判断。
+
+### ブランチ・main同期（2026-11-30）
+- `main` を `origin/main` の `802c36a37ab7ef10309ab75767f314825a737ff7` までfast-forward同期済み。
+- 統合済み作業ブランチ5本を安全確認付きの `git branch -d` で削除済み。
+- `f1-check` とバックアップ2本は保持。`f1-check` の削除済みupstream設定は解除済み。
+- バックアップ2本は `origin/main` に未統合のため、今回の整理では削除していない。
 
 ---
 
