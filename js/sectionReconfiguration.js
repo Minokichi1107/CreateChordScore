@@ -298,6 +298,29 @@ export function recommendSectionReconfiguration(coverage, threshold = 0.8) {
   return coverage.ratio >= threshold ? 'keep-existing' : 'start-fresh';
 }
 
+/**
+ * Build the "existing Sections" confirm prompt (pure; no DOM).
+ * The button meaning is FIXED regardless of coverage:
+ *   OK (choices[0])     = 'keep-existing'  (keep existing Sections)
+ *   Cancel (choices[1]) = 'start-fresh'    (discard and set up again)
+ * The coverage-based recommendation only appends "（推奨）" to the matching line;
+ * it never changes the order or meaning of the choices.
+ * @param {{ratio?:number, percent?:number, coveredSeconds?:number, totalSeconds?:number}|null} coverage
+ * @param {'keep-existing'|'start-fresh'|null} [recommendation]
+ * @returns {{message:string, choices:Array<{value:'keep-existing'|'start-fresh'}>}}
+ */
+export function buildExistingSectionPrompt(coverage, recommendation = recommendSectionReconfiguration(coverage)) {
+  const coverageText = Number.isFinite(coverage?.percent)
+    ? `既存Sectionのカバー率：約${coverage.percent.toFixed(1)}%（${coverage.coveredSeconds.toFixed(2)}秒 / ${coverage.totalSeconds.toFixed(2)}秒）`
+    : '既存Sectionのカバー率：算出できません（コードの時間情報が不足しています）';
+  const keepLine = `既存Sectionを活かす${recommendation === 'keep-existing' ? '（推奨）' : ''}`;
+  const freshLine = `最初から設定し直す${recommendation === 'start-fresh' ? '（推奨）' : ''}`;
+  return {
+    message: `既存のSection設定があります。再設定方法を選んでください。\n\n${coverageText}\n\nOK = ${keepLine}\nキャンセル = ${freshLine}\n\n採用して保存するまで、保存済みのSectionは変わりません`,
+    choices: [{ value: 'keep-existing' }, { value: 'start-fresh' }],
+  };
+}
+
 export function createReconfigurationDraft({ projectId, buffer, sections, newId }) {
   const built = buildDraftSectionsFromCurrent(buffer, sections, newId);
   const sectionsClone = built.sections;

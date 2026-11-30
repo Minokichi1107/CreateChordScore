@@ -242,6 +242,7 @@ import {
   isDraftDirty,
   calculateSectionCoverage,
   recommendSectionReconfiguration,
+  buildExistingSectionPrompt,
 } from './sectionReconfiguration.js';
 import { openSectionReconfigurationModal } from './sectionReconfigurationModal.js';
 import { openSectionOverviewModal } from './sectionOverviewModal.js';
@@ -3623,27 +3624,10 @@ async function startSectionReconfiguration() {
   if (currentSections.length) {
     const coverage = calculateSectionCoverage(currentSections, buffer);
     const recommendation = recommendSectionReconfiguration(coverage);
-    const keepFirst = recommendation !== 'start-fresh';
-    const firstChoice = keepFirst ? 'keep-existing' : 'start-fresh';
-    const secondChoice = keepFirst ? 'start-fresh' : 'keep-existing';
-    const recommendationText = recommendation === 'keep-existing'
-      ? '推奨：既存Sectionを活かす'
-      : recommendation === 'start-fresh'
-        ? '推奨：最初から設定し直す'
-        : 'カバー率を算出できないため、推奨はありません';
-    const coverageText = Number.isFinite(coverage.percent)
-      ? `既存Sectionのカバー率：約${coverage.percent.toFixed(1)}%（${coverage.coveredSeconds.toFixed(2)}秒 / ${coverage.totalSeconds.toFixed(2)}秒）`
-      : '既存Sectionのカバー率：算出できません（コードの時間情報が不足しています）';
-    const firstLabel = firstChoice === 'keep-existing'
-      ? '既存Sectionを活かす'
-      : '最初から設定し直す';
-    const secondLabel = secondChoice === 'keep-existing'
-      ? '既存Sectionを活かす'
-      : '最初から設定し直す';
-    const choice = await _sectionReconfigConfirmChoice(
-      `既存のSection設定があります。再設定方法を選んでください。\n\n${coverageText}\n${recommendationText}\n\nOK = ${firstLabel}\nキャンセル = ${secondLabel}`,
-      [{ value: firstChoice }, { value: secondChoice }],
-    );
+    // OK = keep-existing / Cancel = start-fresh, fixed regardless of coverage.
+    // The recommendation only adds "（推奨）" to the matching line (see buildExistingSectionPrompt).
+    const prompt = buildExistingSectionPrompt(coverage, recommendation);
+    const choice = await _sectionReconfigConfirmChoice(prompt.message, prompt.choices);
     seedSections = choice === 'keep-existing'
       ? currentSections
       : generateCandidateSections();
