@@ -1987,10 +1987,14 @@ Selectionが辿った既存の調整パターンを踏襲）。
 
 ### Section再設定（Phase150）
 
-Section設定のやり直しを、Draft（作業コピー）の上で行うUX。Draftは `analysisEditor` のSectionとは独立しており、採用するまで `session.sections` にも保存済みデータにも触れない。
+Section設定のやり直しを、Draft（作業コピー）の上で行うUX。Draftは `analysisEditor` のSectionとは独立しており、Draftの編集は、採用するまで `session.sections` にも保存済みのSectionにも反映されない。ただし開始前に、未保存のコード編集があれば保存を確認する（下記）。この保存は再設定をキャンセルしても取り消されない。
 
 ```
-入口: startSectionReconfiguration()（app.js）
+入口: startSectionReconfiguration()（app.js。解析編集モード中・bufferが空でないことが前提）
+  ├─ 開始前の確認: 未保存のコード編集がある場合のみ（hasSectionCodeEdits()でbufferと保存済みchordsを比較）
+  │     OK         → saveAnalysisEdit()で現在のコード・Sectionを保存し、編集を再開して続行
+  │                  （Undo履歴はリセットされ、後で再設定をキャンセルしても保存は取り消されない）
+  │     キャンセル → 再設定を開始しない
   ├─ 既存Sectionなし → 候補を生成してStage1から開始
   └─ 既存Sectionあり → カバー率と推奨を示して選択
         OK（既存を活かす）        → 既存SectionをDraftに取り込み、Stage2から開始
