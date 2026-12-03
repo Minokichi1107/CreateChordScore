@@ -1,6 +1,6 @@
 # 現在の課題・バックログ
 
-> 最終更新: 2026-11-30（Phase150のmain統合・Issue #196の継続課題を確認）。
+> 最終更新: 2026-12-03（Phase150のF-2／F-3が未実装であることを明記）。
 > 既存の未解決事項と新たに確認した残課題を、GitHub Issueの状態に合わせて整理し、
 > 解決済みの実装事項はCurrent Issuesへ残さず、対応するhandover / phase-statusへ寄せる。
 > 本ファイルは現在認識している未解決課題（Current Issues・Technical Debt・UI改善）を管理する。
@@ -690,10 +690,23 @@ P1  Section Navigation Across Modes
     共通利用できるようにする。演奏モードでは「前のSection／次のSectionへ
     ジャンプ」だけでもコードを探してスクロールする手間が大きく減る。
 
+P3a Phase150 見送り項目（F-2 / F-3・優先度低）
+    Phase150が長期化したため、優先度の低い次の2件は設計のみで実装を見送った
+    （設計: claude/phase150-f1-f3-fix-design-v2.md。2026-12-03 ユーザー確認）。
+    F-1（既存Section確認ダイアログの割当統一）は実装済み。
+      F-2 Stage1テスト再生の終了条件: 現行はコード数指定（playChordCount・既定4）。
+        設計案は「開始位置からSection終端まで再生」＋既定の開始位置を最後から2番目にする案。
+      F-3 Stage2の同種Section長さ比較バー: buildSectionOverview()はrow.compareを
+        算出しているが、Stage2画面では描画していない（設計案は各カードに
+        「同種の最長：◯拍」とバーを表示）。
+    扱い: 複数曲の実使用で必要性を確認してから着手する。F-3は下記P3
+    （長さ不一致の検知）と関連するため、P3の設計時にまとめて再検討してよい。
+
 P3  Section Length Mismatch Detection（旧称: Section Metrics・Phase108後の
     設計議論で具体化・[ChatGPT未レビュー]）
-    Phase150の全Section確認画面では、小節数・拍数と同種Sectionの長さを表示する。
-    ただし、長さの不一致を自動検知して警告する機能は未実装であり、本項目は継続する。
+    Phase150の全Section確認画面では、各Sectionの小節数・拍数を表示する。
+    同種Section間の長さ比較表示（F-3）と、長さの不一致を自動検知して警告する機能は
+    いずれも未実装であり、本項目は継続する（F-3はP3a参照）。
     動機: 1番と2番のように同じtype（verse/chorus等）のSectionを人力で
     複数作成する際、コピペの起点となる範囲選択がズレて小節数が揃わない
     ことがある。「単なる長さの表示」ではなく「不一致の検知」まで行う
