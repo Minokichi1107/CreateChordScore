@@ -67,7 +67,7 @@ Section設定に関係する既存機能を、ユーザーが一つの操作フ�
 
 - `sectionReconfiguration.js`: Draft生成時の既存Section正規化、時間ベースのカバー率算出、Section診断、境界調整、分割、結合、削除、Undo/Redo、採用前検証を持つ。
 - `sectionReconfigurationModal.js`: Stage1のコード進行編集・試聴UI。現行実装には通常編集、境界編集、分割の各モードがある。
-- `sectionOverview.js` / `sectionOverviewModal.js`: Stage2の全Section表示、長さ表示、同種Section比較、結合、編集・分割への遷移を持つ。
+- `sectionOverview.js` / `sectionOverviewModal.js`: Stage2の全Section表示、長さ表示、結合、編集・分割への遷移を持つ（同種Section比較は設計のみで未実装。current-issues.md P3a参照）。
 - Stage1とStage2は同じRuntime上のDraftを共有し、Stage切替時にDraftを作り直さない。
 - 採用時は `_adoptSectionReconfigDraft()` → `prepareDraftForAdopt()` → `replaceSectionsFromDraftCommand()` を通る。
 - `replaceSectionsFromDraftCommand()` はAnalysis Editor Historyを1回積み、Section配列を置き換える。ディスクへの保存は既存の通常保存フローが担う。
@@ -134,7 +134,7 @@ UIはDraftを直接書き換えず、この層の操作関数を通す。
 ### D. UI（Stage1 / Stage2）
 
 - Stage1: コード進行を見ながら境界を決める。試聴位置を調整して再生できる。Stage間移動時もDraftを維持する。結合操作は置かない。
-- Stage2: Sectionを時系列順に確認し、小節数・拍数・同種Sectionとの長さ比較を表示する。結合・分割の操作をここから開始できる。既存Sectionを整形した場合は、重複補正・隙間補完・除外Section名の概要を表示する。
+- Stage2: Sectionを時系列順に確認し、小節数・拍数を表示する（同種Sectionとの長さ比較は未実装。current-issues.md P3a参照）。結合・分割の操作をここから開始できる。既存Sectionを整形した場合は、重複補正・隙間補完・除外Section名の概要を表示する。
 - Stage2からの分割は、既存実装どおり必要に応じてStage1の編集へ遷移し、分割後にStage2へ戻る方式を維持する。
 - Stage1とStage2の両方に同じ操作ボタンを重複配置しない。結合はStage2に集約する。
 
