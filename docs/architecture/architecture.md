@@ -179,6 +179,24 @@ JSモジュール境界とCSS責務がほぼ一致していることが判明し
 | chartmode.js | Chart Mode UI・GridViewModel 生成・playback sync（projection renderer）。rAF playback loop ownership（Phase63〜）。解析編集モードの選択・境界移動UI（Phase74）。Collision Indicator projection（Phase92）。Boundary Handle Drag Editing（Phase93）・Hover + Direct Drag（Phase95-A2）・Decorator Inventory整理／Visual Hierarchy確立（Phase96）・Selection Hit-Test統一（Phase97） | Phase41 |
 | analysisSession.js | Analysis Editor Session Layer。state primitiveの計算のみを担う（history push/pop・selection計算・editPoint確定等）。DOM/audio/Chart runtimeには一切触れない（§12参照）。Section Session（validateSectionInvariants / reconcile / getSections。Phase100-A）を含む。History snapshotは`{ buffer, sections }`形状（Phase104でbuffer単体から拡張） | Phase86-2 |
 | analysisCommands.js | Analysis Editor Command Layer。「ユーザー操作1回」単位のbuffer mutation（copy/cut/delete/paste/merge/update/split/moveBoundary/addChord）を担う。DOM/Chart runtime/toastには触れない（[BOUNDARY INVARIANT]参照・§12）。Section Commands（create/rename/updateBoundary/deleteSectionCommand。Phase100-A）と`reorderSectionCommand`（Section表示順のみ変更。Phase140）を含む | Phase87〜89 |
+| sectionBoundaryDetection.js | Section境界候補の検出（純関数）。コード列と小節の時間区間を入力に、候補の小節番号を返すだけで、Sectionデータ・Editor Session・I/Oには触れない。結果は必ずユーザーが確認する前提の「提案」であり、アルゴリズムの版は `SECTION_BOUNDARY_ALGORITHM_VERSION` で管理する | Section自動生成MVP（2026-11） |
+| sectionAutoGeneration.js | 境界小節→コードID範囲の対応付け（`mapBoundariesToChordRanges()`）・Draft生成（`createDraftFromBoundaries()`）・Section変換（`buildSectionsFromDraft()`）。純関数（DOM・I/O・Editor Session変更なし）。集合の検証は `sectionSetValidation.js` へ委譲し、再exportする | Section自動生成MVP（2026-11） |
+| sectionSetValidation.js | 一括設定・再設定で使う「Section集合」の検証 `validateSectionSet()`（先頭がバッファ先頭／時系列順／重複なし／隙間なし／末尾がバッファ末尾／type・name必須。個別Sectionは `validateSectionInvariants()` で検査）。連続・非重複はこの一括設定フロー側の要件であり、Section Model全体の不変条件ではない。`validateGeneratedSectionSet` は旧名の互換エイリアス | Phase150 |
+| sectionCodeBuffer.js | `hasSectionCodeEdits()`。Section再設定の開始時に、コードbufferが保存済みコードと異なる（未保存のコード編集がある）かを判定する。Editorのdirtyフラグとは独立 | Phase150 |
+| sectionReconfiguration.js | Section再設定Draft（作業コピー）の管理。生成・正規化・診断、既存Sectionのカバー率と再設定方法の推奨、境界調整・分割・結合・削除、Draft専用のUndo/Redo、採用前検証 `prepareDraftForAdopt()`、再設定Runtime（`createReconfigRuntime()` / `teardownReconfigRuntime()`）を持つ。採用までanalysisEditorから独立している | Phase150 |
+| sectionReconfigurationModal.js | Stage1（コード進行を見ながら境界を決めるUI）。UIのみ。採用（onAdopt）が成功するまでanalysisEditorのSectionを変更しない | Phase150 |
+| sectionOverview.js | Stage2（全Section確認）の投影。Draftとタイミングモデルから、小節数・拍数・開始位置などの表示値を作る純関数（読み取り専用）。実値と表示用の値を分けて持つ。結合可否 `canMergeWithPrevious()` はStage1とStage2で共用する | Phase150 |
+| sectionOverviewModal.js | Stage2のモーダル。UIのみ。すべての編集は共有Draftへ適用し、保存済みSectionには触れない | Phase150 |
+| sectionBoundaryAdjustModal.js | Stage2から開く、隣り合う2つのSectionの共有境界を調整する専用モーダル。Draftのみが対象で、更新は呼び出し側が隣接ペアに対して1回で適用する | Phase150 |
+
+### サーバー側（Python）のSection保存モジュール
+
+| モジュール | 責務 | 導入 |
+|---|---|---|
+| section_save.py | Section単独保存のための検証・直列化の純粋ヘルパ（W1）。ファイルI/Oや正本の更新は行わない | Phase B（2026-10） |
+| section_txn.py | Section保存のトランザクション層（W2）。ファイル操作のみでHTTPは扱わない。`_txn/` 配下に一時ファイル・journal・backupを置き、`section_save.py` のヘルパを利用する | Phase B（2026-10） |
+
+これら2つは部品としてリポジトリにあるが、現時点では `server.py` からもクライアントからも呼ばれていない（専用保存APIへの接続は未実施。`section-save-technical-design.md` §2.4）。現行の保存経路は従来どおり `/save-analysis`（`saveAnalysisFile()`）である。
 
 ### 依存関係ルール
 
@@ -1966,6 +1984,39 @@ Playback（青・継続的なoverlay）ともSelection（緑・持続的な面�
 色相・使われ方の両方で区別する（[DECORATOR VISUAL LANGUAGE
 PRINCIPLE]）。彩度・明度はテーマごとに個別調整している（EditPoint・
 Selectionが辿った既存の調整パターンを踏襲）。
+
+### Section再設定（Phase150）
+
+Section設定のやり直しを、Draft（作業コピー）の上で行うUX。Draftは `analysisEditor` のSectionとは独立しており、Draftの編集は、採用するまで `session.sections` にも保存済みのSectionにも反映されない。ただし開始前に、未保存のコード編集があれば保存を確認する（下記）。この保存は再設定をキャンセルしても取り消されない。
+
+```
+入口: startSectionReconfiguration()（app.js。解析編集モード中・bufferが空でないことが前提）
+  ├─ 開始前の確認: 未保存のコード編集がある場合のみ（hasSectionCodeEdits()でbufferと保存済みchordsを比較）
+  │     OK         → saveAnalysisEdit()で現在のコード・Sectionを保存し、編集を再開して続行
+  │                  （Undo履歴はリセットされ、後で再設定をキャンセルしても保存は取り消されない）
+  │                  保存に失敗した場合、または編集を再開できない場合は、再設定を開始しない
+  │     キャンセル → 再設定を開始しない
+  ├─ 既存Sectionなし → 候補を生成してStage1から開始
+  └─ 既存Sectionあり → カバー率と推奨を示して選択
+        OK（既存を活かす）        → 既存SectionをDraftに取り込み、Stage2から開始
+        キャンセル（最初から設定）→ 候補を生成してStage1から開始
+
+候補生成: detectSectionBoundaries() → createDraftFromBoundaries() → buildSectionsFromDraft()
+          （タイミングモデルが使えない場合は、曲全体を1つのSectionとする）
+
+Stage1（sectionReconfigurationModal.js）⇄ Stage2（sectionOverviewModal.js）
+          同一のRuntime上のDraftを共有する（Stage切替でDraftを作り直さない）
+
+採用: _adoptSectionReconfigDraft()（app.js）
+        → prepareDraftForAdopt()        … Draftキーの検査・診断・時系列順への整列・Section集合の検証
+        → replaceSectionsFromDraftCommand()（analysisCommands.js・Command Layer）
+                                         … pushHistory()を1回呼び、session.sectionsを置換
+        → 採用（未保存）。永続化は従来のAnalysis保存経路（raw.sections）
+```
+
+- Draft専用のUndo/Redoは、採用後のAnalysis EditorのUndo/Redoとは別に持つ。採用そのものはAnalysis Editorの履歴に1回分として積まれる。
+- 再設定Runtime（`createReconfigRuntime()`）は、モーダルの開閉状態・Draft・音声スナップショット・再生世代を持つ。破棄は `teardownReconfigRuntime()` に集約し、戻り値は持たず状態のリセットのみを行う。
+- 新しいNamed Invariantは追加しない。既存の設計（[AE-2]（保存まで正本へ反映しない）・[UNDO TRANSACTION INVARIANT]（1操作でpushHistory()は1回）・[BOUNDARY INVARIANT]（Command LayerはDOMに触れない））の範囲で実装されている。詳細は `section-unification-architecture-design.md` と `handover/active/handover_phase150.md` を参照。
 
 ### [PERSISTENCE OWNERSHIP PRINCIPLE]（Phase103で明文化）
 
